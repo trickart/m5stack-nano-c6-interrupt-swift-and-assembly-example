@@ -14,6 +14,10 @@ let package = Package(
     ],
     targets: [
         .target(
+            name: "TrapHandler",
+            publicHeadersPath: "include"
+        ),
+        .target(
             name: "HeapAllocator",
             swiftSettings: [
                 .enableExperimentalFeature("Embedded"),
@@ -43,6 +47,7 @@ let package = Package(
                 "Registers",
                 "MemoryPrimitives",
                 "HeapAllocator",
+                "TrapHandler",
             ],
             swiftSettings: [
                 .enableExperimentalFeature("Embedded"),

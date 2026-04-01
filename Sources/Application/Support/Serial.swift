@@ -13,6 +13,20 @@ private func usbFifoWrite(_ byte: UInt8) -> Bool {
     return true
 }
 
+func usbPrintHex(_ value: UInt32) {
+    let hexChars: StaticString = "0123456789ABCDEF"
+    _ = usbFifoWrite(0x30)  // '0'
+    _ = usbFifoWrite(0x78)  // 'x'
+    for i in stride(from: 28, through: 0, by: -4) {
+        let nibble = Int((value >> UInt32(i)) & 0xF)
+        let charPtr = UnsafeRawPointer(hexChars.utf8Start).advanced(by: nibble)
+        _ = usbFifoWrite(charPtr.load(as: UInt8.self))
+    }
+    _ = usbFifoWrite(0x0D)
+    _ = usbFifoWrite(0x0A)
+    usb_device.ep1_conf.write { $0.raw.storage = 1 }
+}
+
 func usbPrint(_ s: StaticString) {
     var ptr = UnsafeRawPointer(s.utf8Start)
     for _ in 0..<s.utf8CodeUnitCount {

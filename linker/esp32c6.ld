@@ -19,6 +19,13 @@ MEMORY
 
 SECTIONS
 {
+    /* Trap handler in IRAM (must execute from RAM, not flash) */
+    .trap_handler : {
+        . = ALIGN(4);
+        KEEP(*(.trap_handler))
+        . = ALIGN(4);
+    } > iram
+
     /* Code in flash-mapped IROM */
     .text : {
         _stext = .;

@@ -9,32 +9,35 @@ struct Application {
 
         usbPrint("Swift: GPIO init")
 
-        let ledPin: Int = 7
+        // GPIO setup
+        configureGPIOOutput(pin: 7)                        // LED
+        configureGPIOOutput(pin: 19)                       // WS2812 power enable
+        gpio.out_w1ts.write { $0.raw.storage = 1 << 19 }  // Power ON
+        configureGPIOOutput(pin: 20, driveStrength: 3)     // WS2812 data
+        gpio.out_w1tc.write { $0.raw.storage = 1 << 20 }  // Start LOW
+        configureGPIOInput(pin: 9, pullUp: true)           // Button
+        configureButtonInterrupt(pin: 9)
 
-        // 1. IO_MUX: mcu_sel=1 (GPIO function), fun_ie=0
-        io_mux.gpio[ledPin].modify {
-            $0.raw.storage = ($0.raw.storage & ~(0x7 << 12)) | (1 << 12)
-            $0.raw.storage = $0.raw.storage & ~(1 << 9)
-        }
+        // Interrupts
+        setupTrapVector()
+        calibrateCLINTTimer(periodMs: 500)
+        setupSystimerInterrupt(periodTicks: 16_000_000)
+        setupButtonPLIC()
+        enableGlobalInterrupts()
 
-        // 2. GPIO matrix: func_out_sel=128, func_oen_sel=1
-        gpio.func_out_sel_cfg[ledPin].modify {
-            $0.raw.storage = 128 | (1 << 9)
-        }
-
-        // 3. Enable output
-        gpio.enable_w1ts.write { $0.raw.storage = 1 << UInt32(ledPin) }
-
-        usbPrint("Swift: blinking")
-
-        // 4. Blink loop
+        // Main loop
+        var lastChangeCount: UInt32 = 0
         while true {
-            gpio.out_w1ts.write { $0.raw.storage = 1 << UInt32(ledPin) }
-            delayUs(500_000)
-            gpio.out_w1tc.write { $0.raw.storage = 1 << UInt32(ledPin) }
-            delayUs(500_000)
-
-            usbPrint("Swift: blinking")
+            let count = rgbLedChangeCount
+            if count != lastChangeCount {
+                lastChangeCount = count
+                if rgbLedState {
+                    ws2812Send(pin: 20, r: 0, g: 0, b: 32)   // Blue
+                } else {
+                    ws2812Send(pin: 20, r: 32, g: 0, b: 0)   // Red
+                }
+            }
+            delayUs(10_000)
         }
     }
 }
